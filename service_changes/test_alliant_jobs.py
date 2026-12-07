@@ -260,7 +260,8 @@ def test_watchdog_and_signed_out_alert(tmp_path):
     assert jobs.watchdog(seen + 30 * 60) == ""  # once an hour
     n = len(slack.thread)
     assert jobs.alert("Alliant User/Password box, empty") == "alerted"
-    assert any(text == "⚠️ Donna has been logged out of Alliant – please reconnect." for _, text in slack.thread[n:])
+    assert any(text == "⚠️ Donna has been logged out of Alliant – please reconnect.\n"
+               "_What she saw: Alliant User/Password box, empty_" for _, text in slack.thread[n:])  # what she saw (12/7)
 
 
 def test_paused_on_alliant_means_no_hourly_warnings(tmp_path):

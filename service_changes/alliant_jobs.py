@@ -395,13 +395,15 @@ class Jobs:
         """Alliant signed her out: say so where people will see it (the office channel, and Scott directly), at most once
         an hour; a ticket thread alone is easy to miss. She clicks Reconnect and a filled-in Sign in herself; this is
         when that wasn't enough (an empty field, a code or phone approval, another account)."""
+        print(time.strftime("%H:%M"), "Alliant signed out:", job_id or "between jobs", note[:300], flush=True)
         if time.time() - getattr(self, "warned", 0) < 3600:
             return
         if self.load().get("paused"):  # paused on Alliant: they know it's down (Scott, 11/26)
             print(time.strftime("%H:%M"), "Alliant signed out (paused: not posted)", note[:120], flush=True)
             return
         self.warned = time.time()
-        text = "⚠️ Donna has been logged out of Alliant – please reconnect."
+        text = "⚠️ Donna has been logged out of Alliant – please reconnect." + (
+            f"\n_What she saw: {note.strip()[:300]}_" if note.strip() else "")  # so a false alarm is easy to spot (12/7)
         blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}] + ([button(job_id)] if job_id else [])
         self.desk.slack.chat_postMessage(channel=self.desk.desk_id, text=text, blocks=blocks)
         owner = os.environ.get("OWNER_SLACK_ID", "U4KFSQCDQ").split(",")[0].strip()
