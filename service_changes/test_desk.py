@@ -1188,3 +1188,22 @@ def test_a_driver_question_card_sends_no_change_email(setup, monkeypatch):
         slack.msgs.setdefault("C123", [])
         d.send_readback(t, "UANA", [])
     assert emailed == ["➕ 50 shop towels added"]  # only the real change
+
+
+def test_donna_retry_since_a_date_or_all_reaches_further_back(setup, tmp_path, monkeypatch):
+    slack, d = setup
+    d.data_dir = str(tmp_path)
+    slack.msgs["DBILL"] = []
+    seen = []
+    monkeypatch.setattr(d.jobs().__class__, "retry_waiting", lambda self, user, days=3: seen.append(days) or "ok")
+    monkeypatch.setattr(d, "uniform", lambda: type("U", (), {"retry_failed": lambda self, u, days=7: []})())
+    for text in ("Donna retry", "Donna retry since 11/20", "Donna retry all"):
+        ev = slack.say("DBILL", "U9SGPJP0C", text)
+        assert d.dm(dict(ev, channel="DBILL")) == "alliant retry"
+    assert seen[0] == 3 and seen[2] == 60
+    from datetime import datetime
+    from .context import ALASKA
+    now = datetime.now(ALASKA)
+    start = now.replace(month=11, day=20, hour=0, minute=0, second=0)
+    start = start if start <= now else start.replace(year=now.year - 1)
+    assert abs(seen[1] - (now - start).total_seconds() / 86400) < 0.1

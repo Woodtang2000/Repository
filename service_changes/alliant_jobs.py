@@ -156,18 +156,27 @@ class Jobs:
             self.save(data)
         return jid
 
-    def retry_waiting(self, user: str, days: int = 3) -> str:
+    def retry_waiting(self, user: str, days: float = 3) -> str:
         """"Donna retry": every ticket she sent back because Alliant wasn't signed in or available (the last few
-        days), back in her queue in one go, instead of a tap on each."""
+        days; "Donna retry since 11/20" or "Donna retry all" reach further back), back in her queue in one go,
+        instead of a tap on each. The reply lists them, so a stale one (a delivery that's already gone) can be caught."""
         with self.lock:
             data = self.load()
             ids = [k for k, j in data["jobs"].items() if j["status"] == "needs_person" and SIGNED_OUT.search(j.get("note", ""))
                    and time.time() - j.get("finished", 0) < days * 86400]
-        n = sum(1 for ts in ids if self.add(ts, user).startswith("queued"))
+        sent = []
+        for ts in sorted(ids):
+            j = data["jobs"][ts]
+            if self.add(ts, user).startswith("queued"):
+                first = next((ln.strip() for ln in str(j.get("ticket", "")).splitlines() if ln.strip()), "")
+                sent.append(f"• {j.get('account') or 'no account'}: {first[:90]}")
+        n = len(sent)
         if not n:
             return "Nothing is waiting on Alliant."
         return f"Sent {n} ticket{'s' if n != 1 else ''} back to my queue." + (
-            " (I'm paused: say \"Donna resume\" when you're ready.)" if self.load().get("paused") else "")
+            " (I'm paused: say \"Donna resume\" when you're ready.)" if self.load().get("paused") else "") + (
+            "\n" + "\n".join(sent[:40]) + (f"\n… and {n - 40} more" if n > 40 else "")
+            + "\nIf one is for a delivery that's already gone, tell me which and I'll leave it." if n > 1 else "")
 
     def pause(self, on: bool) -> str:
         with self.lock:

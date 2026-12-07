@@ -275,3 +275,14 @@ def test_paused_on_alliant_means_no_hourly_warnings(tmp_path):
     assert len(slack.thread) == n  # nothing posted while paused
     assert "warnings are back on" in jobs.pause(False)
     assert jobs.watchdog(seen + 4 * 3600) == "alerted"
+
+
+def test_donna_retry_since_a_date_reaches_back_to_when_she_was_out(tmp_path):
+    jobs, slack, t, readbacks = setup(tmp_path)
+    jobs.queue(tap("UANA"))
+    jobs.next()
+    jobs.result("100.1", "needs_person", "Alliant needs signing in: the login box was empty")
+    data = jobs.load(); data["jobs"]["100.1"]["finished"] -= 12 * 86400; jobs.save(data)  # out for almost two weeks
+    assert jobs.retry_waiting("U4KFSQCDQ") == "Nothing is waiting on Alliant."  # plain "Donna retry": 3 days
+    assert jobs.retry_waiting("U4KFSQCDQ", 14).startswith("Sent 1 ticket back to my queue.")
+    assert jobs.next()["id"] == "100.1"

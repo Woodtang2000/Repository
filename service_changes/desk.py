@@ -1360,10 +1360,24 @@ class Desk:
             if one:  # "Donna retry UR-1013": one uniform request back to Alliant
                 self.slack.chat_postMessage(channel=channel, text=self.uniform().retry(one.group(0).upper(), user))
                 return "uniform retry"
-            # every ticket waiting on Alliant's sign-in, and every uniform request she couldn't enter, back at once
-            text = self.jobs().retry_waiting(user)
+            # every ticket waiting on Alliant's sign-in, and every uniform request she couldn't enter, back at once.
+            # The last 3 days by default; "Donna retry since 11/20" or "Donna retry all" (60 days) reach further back.
+            days, since = 3.0, re.search(r"\bsince\s+(\d{1,2})/(\d{1,2})\b", ev.get("text", ""), re.I)
+            if since:
+                from datetime import datetime
+                now = datetime.now(ALASKA)
+                try:
+                    start = now.replace(month=int(since.group(1)), day=int(since.group(2)), hour=0, minute=0, second=0)
+                    if start > now:
+                        start = start.replace(year=now.year - 1)
+                    days = (now - start).total_seconds() / 86400 + 0.01
+                except ValueError:
+                    pass
+            elif re.search(r"\b(all|everything)\b", ev.get("text", ""), re.I):
+                days = 60.0
+            text = self.jobs().retry_waiting(user, days)
             try:
-                done = [x for x in self.uniform().retry_failed(user) if "sent back" in x]
+                done = [x for x in self.uniform().retry_failed(user, max(7, int(days) + 1)) if "sent back" in x]
                 if done:
                     text += f"\nUniform requests sent back: {len(done)}."
             except Exception as e:
