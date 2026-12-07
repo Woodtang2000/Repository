@@ -69,7 +69,10 @@ KEEP_UPPER = {"MV", "US", "AK", "LLC", "ER", "II", "III", "DOI", "SCF", "ANTHC",
 
 
 def nice(name):
-    return " ".join(w if w.strip("().,#&'") in KEEP_UPPER else re.sub(r"[A-Za-z]+('[A-Za-z]+)?", lambda m: m.group(0).capitalize(), w)
+    # Letters right after a digit are an ordinal or unit ("10th", "33rd", "4x6"): keep them lower case.
+    def cap(m):
+        return m.group(0).lower() if m.start() and m.string[m.start() - 1].isdigit() else m.group(0).capitalize()
+    return " ".join(w if w.strip("().,#&'") in KEEP_UPPER else re.sub(r"[A-Za-z]+('[A-Za-z]+)?", cap, w)
                     for w in name.split())
 
 
