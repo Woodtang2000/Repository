@@ -1133,6 +1133,10 @@ def test_bill_can_pause_and_resume_donna_but_office_staff_cannot(setup, tmp_path
     assert d.dm(dict(ev, channel="DBILL")) == "alliant pause" and d.jobs().load()["paused"]
     ev = slack.say("DBILL", "U9SGPJP0C", "Donna resume")
     assert d.dm(dict(ev, channel="DBILL")) == "alliant resume" and not d.jobs().load()["paused"]
+    ev = slack.say("DBILL", "U9SGPJP0C", "Pause")  # the bare word, as Scott typed it (12/7)
+    assert d.dm(dict(ev, channel="DBILL")) == "alliant pause" and d.jobs().load()["paused"]
+    ev = slack.say("DBILL", "U9SGPJP0C", "Resume")
+    assert d.dm(dict(ev, channel="DBILL")) == "alliant resume" and not d.jobs().load()["paused"]
     assert not d.is_owner("U9SGPJP0C")  # pause/resume/retry only, not Scott's owner mode
 
 
@@ -1197,7 +1201,7 @@ def test_donna_retry_since_a_date_or_all_reaches_further_back(setup, tmp_path, m
     seen = []
     monkeypatch.setattr(d.jobs().__class__, "retry_waiting", lambda self, user, days=3: seen.append(days) or "ok")
     monkeypatch.setattr(d, "uniform", lambda: type("U", (), {"retry_failed": lambda self, u, days=7: []})())
-    for text in ("Donna retry", "Donna retry since 11/20", "Donna retry all"):
+    for text in ("Donna retry", "Donna retry since 11/20", "Retry All"):
         ev = slack.say("DBILL", "U9SGPJP0C", text)
         assert d.dm(dict(ev, channel="DBILL")) == "alliant retry"
     assert seen[0] == 3 and seen[2] == 60

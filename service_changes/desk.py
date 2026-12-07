@@ -1355,7 +1355,8 @@ class Desk:
                                         "📓 My Alliant notebook is empty so far.")
             return "notebook"
         boss = owner or user in AR_USERS  # Scott and Bill (11/10): pause, resume and retry, without owner mode
-        if boss and re.match(r"^\s*donna,?\s+(?:retry|try again|redo)\b", ev.get("text", ""), re.I):
+        if boss and (re.match(r"^\s*donna,?\s+(?:retry|try again|redo)\b", ev.get("text", ""), re.I) or re.fullmatch(
+            r"\s*(?:retry|try again|redo)(?:\s+(?:all|everything|since\s+\d{1,2}/\d{1,2}|UR-\d+))?[.!]?\s*", ev.get("text", ""), re.I)):
             one = re.search(r"\bUR-\d+\b", ev.get("text", ""), re.I)
             if one:  # "Donna retry UR-1013": one uniform request back to Alliant
                 self.slack.chat_postMessage(channel=channel, text=self.uniform().retry(one.group(0).upper(), user))
@@ -1384,7 +1385,8 @@ class Desk:
                 print(time.strftime("%H:%M"), "uniform retry:", str(e)[:200], flush=True)
             self.slack.chat_postMessage(channel=channel, text=text)
             return "alliant retry"
-        cmd = re.match(r"^\s*donna,?\s+(pause|stop|resume|start|go)\b", ev.get("text", ""), re.I)
+        cmd = re.match(r"^\s*donna,?\s+(pause|stop|resume|start|go)\b", ev.get("text", ""), re.I) or \
+            re.fullmatch(r"\s*(pause|resume)[.!]?\s*", ev.get("text", ""), re.I)  # the bare word works too (12/7)
         if boss and cmd:  # Donna's Alliant work: "Donna pause" / "Donna resume"
             self.slack.chat_postMessage(channel=channel, text=self.jobs().pause(cmd.group(1).lower() in ("pause", "stop")))
             return "alliant pause" if cmd.group(1).lower() in ("pause", "stop") else "alliant resume"
