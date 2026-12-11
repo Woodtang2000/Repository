@@ -182,6 +182,12 @@ class Inventory:
         ts = self.post(rec, missing)
         if ts:
             rec = self.update(ref, ts=ts)
+        try:  # an MOA department: its quarterly report to the designee (moa.py)
+            from . import moa
+            if moa.is_moa(account):
+                self.desk.moa().inventory_report(rec)
+        except Exception as e:
+            print(time.strftime("%H:%M"), "moa inventory report:", str(e)[:200], flush=True)
         if not test_mode() and rec["enter"] and day:
             jid = self.desk.jobs().custom_job("inventory", self.job_text(rec), {"account": account, "request_id": ref})
             self.update(ref, job=jid)
