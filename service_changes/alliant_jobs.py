@@ -295,7 +295,7 @@ class Jobs:
             a["blocks"] = [b for b in a.get("blocks") or [] if b.get("block_id") != "donna"] + [button(job_id)]
             self.desk.slack.chat_update(channel=self.desk.desk_id, ts=job_id, text="", attachments=[a],
                                         metadata={"event_type": KIND, "event_payload": {**p, "donna": "offered"}})
-            self.signed_out(job_id)
+            self.signed_out(job_id, note)  # the warning says what she saw (12/11)
             return "back to the office (signed out)"
         self.desk.slack.chat_update(channel=self.desk.desk_id, ts=job_id, text="",
                                     attachments=restyle(t, GOLD, status="🙋 Donna needs a person for this one (see thread)"),
