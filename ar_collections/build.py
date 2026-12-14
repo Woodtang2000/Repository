@@ -229,9 +229,14 @@ def main(data_dir, out_dir, today):
         credit = [c for code in sorted(codes) for c in credits.get(code, [])]
         # A bank receipt with no suggested account: hold any customer whose name shows up in the payer text.
         words = [w for w in re.findall(r"[A-Z]{5,}", name.upper()) if w not in GENERIC]
+        # Also the name as a phrase, "&" read as "AND", with and without its last word: "10th & M Seafoods"
+        # pays as "ALASKA SEA PACK 10TH AND M" (12/14 batch). Phrases under 8 characters are too loose.
+        toks = re.sub(r"\s*&\s*", " AND ", name.upper()).split()
+        phrases = [p for p in {" ".join(toks), " ".join(toks[:-1])} if len(p) >= 8]
         for payer, what in unmatched_payers:
             # Whole words only: "HEALTH" (Active Health) must not match "HEALTHCARE" (an HCA receipt).
-            if any(re.search(rf"\b{re.escape(w)}\b", payer) for w in words):
+            if (any(re.search(rf"\b{re.escape(w)}\b", payer) for w in words)
+                    or any(re.search(rf"(?<![A-Z0-9]){re.escape(p)}(?![A-Z0-9])", payer) for p in phrases)):
                 pending[(co, acct)].append(what + " (matched by name)")
 
         billing_emails = " ".join(cust[c]["email"] for c in codes if c in cust)
