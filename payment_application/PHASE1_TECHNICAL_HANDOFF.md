@@ -481,6 +481,8 @@ Each status has the entry condition in brackets.
    - open Alliant sessions;
    - `arphdt`;
    - `receipts_to_post` part b.
+
+   **Live since 2026-12-16 (Scott):** the hourly feed (6 AM–10 PM, Guardrail) writes `Alliant Feed/Intraday/<date>/` with `payments_today_<date>_<HHMM>.csv` (arphdt rows entered today), `payments_pending_<date>_<HHMM>.csv` (arpdtl+arphdr: entered, Update not run) and `open_ar_<date>_<HHMM>.csv`. Before proposing or keying any payment, the engine reads the newest of these and **never keys a payment already entered or posted**: same account, same amount, and the same check number for checks. Card and ACH check numbers are blank in these files on purpose, so for E/F match on account + amount + date and route any near-match to Sonja. Re-read them right before entry, since they can be up to an hour old.
 8. **No future data in backtests:** state as of the payment's `entered_at`.
 
 ### Hierarchy (first decisive step wins; later steps add evidence)

@@ -22,6 +22,9 @@ The agent never writes to NetSuite or Alliant, and never sends email itself (unt
      `payments_YYYY-MM.csv` for the last 3-4 months (Dropbox `fetch`; direct download links are blocked by the
      network policy).
    - Private Dropbox `/Scott Woodland/Accounting/AR Collections/`: `holds.csv` and `holds/`.
+   - Hourly files (Scott, 12/16; the Alliant Feed writes them 6 AM–10 PM): from
+     `Accounting/Alliant Feed/Intraday/<today>/`, the newest `payments_today_*`, `payments_pending_*` and
+     `open_ar_*` into `intraday/`. If today's folder is missing, run on the nightly files and say so.
    - Shared Dropbox `/Accounting/AR Collections/`: every file in `log/` (into `log/`). Older logs (before 10/9)
      are also in the private `log/`; both formats are read.
 2. **Build:** `python3 -m ar_collections.build <data_dir> <out_dir> YYYY-MM-DD`
@@ -45,6 +48,7 @@ The agent never writes to NetSuite or Alliant, and never sends email itself (unt
 | One message per parent account (NetSuite parent = Alliant account number), combined again when accounts share a billing email | `main` |
 | Last payment from Alliant payments (write-offs excluded), at parent level; 45+ days → "no payment" reminder, otherwise the "may have slipped through" note | `main`, `draft` |
 | No reminder emails for The Laundry Group (`NO_EMAIL_COMPANIES`); skip Unifirst accounts (Safeway, Costco, LSG; balances listed for Scott), accounts sent to a collection agency (`AGENCY`), COD remnants, holds, check-first accounts, receipts at the bank not yet applied, inactive customers | `UNIFIRST`, `COD_ACCOUNTS`, `CHECK_FIRST`, `main` |
+| No reminder to anyone who paid today: a payment posted today or entered but not yet Updated in Alliant (newest hourly files), write-offs excluded. The newest hourly open AR replaces the nightly one | `paid_today_by_account`, `newest_intraday`, `main` |
 | Items dated 2022-2024 are listed as write-off candidates, never chased | `WRITE_OFF_BEFORE` |
 | A reminder only lists invoices Alliant still shows open, at the lower of the two balances | `alliant_open` |
 | Contact the business day before the first delivery day of the week; no day → Monday batch (Friday contact) and on Sonja's fix list | `contact_day` |

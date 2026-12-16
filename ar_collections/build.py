@@ -12,6 +12,10 @@
   log/*.csv, log.csv    AR Collections log (optional): customer,name,route_day,contacted_on,action,amount,
                         response (older files use "date" instead of "contacted_on")
   holds.csv, holds/*.csv  AR Collections holds (optional): customer,reason  (Scott/Sonja holds, Slack requests)
+  intraday/             Alliant Feed hourly files for today (optional; Guardrail, 12/16): the newest
+                        payments_today_*.csv (posted today), payments_pending_*.csv (entered, Update not run)
+                        and open_ar_*.csv. Anyone who paid today gets no reminder; the newest open_ar
+                        replaces the nightly one.
 
 Rules are the ones in "AR Collections Agent - brief 2026-10-08.md" and its v2. Nothing here writes to
 NetSuite or Alliant; output is files for Sonja and Scott.
@@ -138,6 +142,29 @@ def load_invoices(data_dir):
     return rows
 
 
+def newest_intraday(data_dir, prefix):
+    """Newest hourly file named <prefix>_<date>_<HHMM>.csv in data_dir/intraday/, or None."""
+    files = sorted(glob.glob(os.path.join(data_dir, "intraday", f"{prefix}_????-??-??_????.csv")))
+    return files[-1] if files else None
+
+
+def paid_today_by_account(data_dir):
+    """(company, account) -> what was paid today in Alliant, from the newest hourly files: payments posted
+    today and payments entered but not yet Updated. Write-offs and zero/negative lines don't count."""
+    paid = defaultdict(set)
+    for prefix, label, amount_col in (("payments_today", "posted", "pay_amount"),
+                                      ("payments_pending", "entered, waiting for Update", "amount_applied")):
+        path = newest_intraday(data_dir, prefix)
+        for p in read_csv(path) if path else []:
+            if p.get("type") == "W" or float(p.get(amount_col) or p.get("payment_amount") or 0) <= 0:
+                continue
+            co = "SW" if p.get("branch") == "1" else "TLG" if p.get("branch") == "2" else None
+            acct = (p.get("cust_code") or "").split("-")[0]
+            if co and acct:
+                paid[(co, acct)].add(label)
+    return paid
+
+
 def main(data_dir, out_dir, today):
     os.makedirs(out_dir, exist_ok=True)
     invoices = load_invoices(data_dir)
@@ -171,7 +198,8 @@ def main(data_dir, out_dir, today):
     # since NetSuite was posted.
     credits = defaultdict(list)
     alliant_open = defaultdict(float)
-    for r in read_csv(os.path.join(data_dir, "open_ar.csv")):
+    # The newest hourly open AR (if today's is there) is fresher than last night's file.
+    for r in read_csv(newest_intraday(data_dir, "open_ar") or os.path.join(data_dir, "open_ar.csv")):
         bal = float(r.get("balance") or 0)
         if bal < -0.005:
             credits[r["cust_code"]].append({"code": r["cust_code"], "name": r["name"], "invoice": r["invoice"],
@@ -190,6 +218,9 @@ def main(data_dir, out_dir, today):
             pending[("SW" if br == "1" else "TLG", acct)].append(f"{r['date']} {money(float(r['amount']))}")
         if not codes:
             unmatched_payers.append((r["payer"].upper(), f"{r['date']} {money(float(r['amount']))}"))
+
+    # Paid today in Alliant (hourly files): no reminder to anyone who paid today (Scott, 12/16).
+    paid_today = paid_today_by_account(data_dir)
 
     # Holds Sonja/Scott keep in holds.csv, plus holds/YYYY-MM-DD.csv files the agent writes from Slack requests.
     hold_rows = read_csv(os.path.join(data_dir, "holds.csv"))
@@ -296,6 +327,8 @@ def main(data_dir, out_dir, today):
             reason = "hold: " + (holds.get(key) or holds.get(name) or "Scott/Sonja hold")
         elif acct in CHECK_FIRST:
             reason = "check first: " + CHECK_FIRST[acct]
+        elif paid_today.get((co, acct)):
+            reason = "paid today in Alliant (" + " and ".join(sorted(paid_today[(co, acct)])) + "): no reminder"
         elif pending.get((co, acct)):
             reason = "receipt at bank not yet applied: " + "; ".join(pending[(co, acct)])
         elif not active:
@@ -543,5 +576,8 @@ def write(path, rows):
 if __name__ == "__main__":
     today = date.fromisoformat(sys.argv[3]) if len(sys.argv) > 3 else date.today()
     work, unifirst, writeoffs, batch, fix = main(sys.argv[1], sys.argv[2], today)
+    used = [os.path.basename(f) for f in (newest_intraday(sys.argv[1], x) for x in
+                                          ("payments_today", "payments_pending", "open_ar")) if f]
+    print("intraday files: " + (", ".join(used) if used else "none (nightly files only)"))
     print(f"working file: {len(work)} customers; batch {today}: {len(batch)}; "
           f"unifirst: {len(unifirst)}; write-off items: {len(writeoffs)}; Sonja fixes: {len(fix)}")
