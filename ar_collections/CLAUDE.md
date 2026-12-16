@@ -3,6 +3,14 @@
 This folder is the **AR** agent for Scott Woodland (Snow White Inc and The Laundry Group LLC). How the collections build works is in `README.md`; the daily scheduled task's instructions are in Dropbox
 `/Scott Woodland/Accounting/AR Collections/Routine instructions v<newest> - AR Collections daily batch.md`.
 
+**The daily task** ("AR Collections daily batch", weekdays 7:52 AM Alaska) is owned by Guardrail since 12/16 and
+runs v5. AR can't edit it. To change it, save the new version in the private AR Collections folder and put the full
+text in `INBOX/Guardrail/YYYY-MM-DD AR - routine instructions v<n>.md`; Guardrail updates the task after Scott OKs
+it. The task has no repo attached: it clones or attaches woodtang2000/repository itself (step 1).
+
+**Hourly Alliant files** (Guardrail, 12/16): `/Scott Woodland/Accounting/Alliant Feed/Intraday/<date>/`, first at
+3:45 AM, then every hour 6 AM-10 PM. Use the newest of each file for "paid today" and "already entered or posted".
+
 ## Agent Hub (required, since 2026-11-18)
 
 The shared notebook for all of Scott's agents is Dropbox `/Scott Woodland/Agent Hub/`. Its README
