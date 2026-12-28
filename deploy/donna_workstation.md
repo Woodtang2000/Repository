@@ -18,12 +18,9 @@ the queue.
   browsers are connected: which one?". Either give Donna her own Claude account (sign in to it in Claude Code with
   `claude /login` and in the Claude extension in her Chrome), or sign the Claude extension out of the other browsers.
 - Run `claude --chrome` once by hand and accept anything it asks (permissions, which browser), then `/exit`.
-- **Give her a long-lived token for unattended runs** (12/27: her browser login hit its time limit at 6:08 PM on
-  12/23 and every run after that failed with "Failed to authenticate: this login reached its time limit"). Run
-  `claude setup-token`, sign in as Donna's Claude account, then save the token it prints without showing it:
-  `read -s T && printf %s "$T" > ~/.donna_claude_token && chmod 600 ~/.donna_claude_token && unset T` (paste, Return).
-  The script reads it from that file. Never put the token in Slack, email, git or the Hub. It lasts about a year;
-  when the log shows "Failed to authenticate" again, run `claude setup-token` again.
+- **When her Claude sign-in expires** (12/23: "Failed to authenticate: this login reached its time limit" in the log
+  on every run, and the watchdog alert), run `claude auth login` as Donna and approve it in the browser. Don't use a
+  `claude setup-token` token instead: tried 12/27, Claude starts but has no browser tools, so she can't reach Alliant.
 
 Her background runs load **none of her Claude account's connectors** (Gmail, Drive, Slack…):
 `ENABLE_CLAUDEAI_MCP_SERVERS=false` in the script. An Alliant job only needs Chrome; a connector would let an
@@ -53,8 +50,6 @@ cat > ~/Donna/donna_worker.sh <<'EOF'
 # 4 AM so the next one starts fresh (same Alliant session, new tab, no sign-in). A fresh Chrome each morning clears the
 # old tabs.
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-# Long-lived token from `claude setup-token` (a browser login expires and can't be renewed unattended)
-[ -f "$HOME/.donna_claude_token" ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat "$HOME/.donna_claude_token")"
 export BASH_DEFAULT_TIMEOUT_MS=600000 BASH_MAX_TIMEOUT_MS=600000   # her 5-minute waits for the next job
 LOG="$HOME/Donna/logs/$(date +%F).log"
 # 11/17: no sessions from 3:45 to 4:00. A session started then sees "4 AM", stops in seconds, and leaves a tab behind.
