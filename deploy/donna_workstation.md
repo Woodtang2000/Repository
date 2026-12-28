@@ -78,6 +78,10 @@ send the alert in your rules), then run it again. Never close the tab, never ope
 going until 4 AM Alaska time (check with: date), then stop (a fresh session starts right after). Always report every \
 job you take, even if you have to stop." >> "$LOG" 2>&1
 echo "=== $(date) session done (exit $?)" >> "$LOG"
+# 12/27: her Claude sign-in expired and nobody knew why for 4 days. Say so right away (the server posts at most hourly).
+tail -3 "$LOG" | grep -q "Failed to authenticate" && curl -s --max-time 20 -H "Authorization: Bearer $(cat "$HOME/.donna_worker_token")" \
+  -H "Content-Type: application/json" -d '{"note": "Failed to authenticate: Claude sign-in expired"}' \
+  https://chat.snowwhitelinen.com/api/donna/jobs/alert > /dev/null
 EOF
 chmod +x ~/Donna/donna_worker.sh
 cat > ~/Library/LaunchAgents/com.donna.worker.plist <<EOF
