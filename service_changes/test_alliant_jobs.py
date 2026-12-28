@@ -192,6 +192,9 @@ def test_only_a_real_sign_in_screen_raises_the_alarm():
     assert SIGNED_OUT.search("Alliant needs signing in") and SIGNED_OUT.search("Got a Pick an account screen")
     assert not SIGNED_OUT.search("Alliant session is open and signed in, but no usual SKU for the mat")
     assert not SIGNED_OUT.search("Logged in fine; the account is on hold")
+    # 12/27: a session without Chrome, or an expired Claude sign-in, never reached Alliant: "Donna retry" re-sends these
+    assert SIGNED_OUT.search("This session still has no browser tools, so I can't reach Alliant at all.")
+    assert SIGNED_OUT.search("Failed to authenticate: this login reached its time limit")
 
 
 def test_donna_retry_requeues_every_ticket_waiting_on_alliant(tmp_path):
@@ -262,6 +265,20 @@ def test_watchdog_and_signed_out_alert(tmp_path):
     assert jobs.alert("Alliant User/Password box, empty") == "alerted"
     assert any(text == "⚠️ Donna has been logged out of Alliant – please reconnect.\n"
                "_What she saw: Alliant User/Password box, empty_" for _, text in slack.thread[n:])  # what she saw (12/7)
+
+
+def test_expired_claude_sign_in_says_how_to_fix_it(tmp_path):
+    # 12/23-12/27: her Claude sign-in expired; the warning names the fix instead of "logged out of Alliant"
+    jobs, slack, t, readbacks = setup(tmp_path)
+    jobs.next()
+    seen = jobs.load()["seen_at"]
+    jobs.watchdog(seen + 25 * 60)
+    assert any("claude auth login" in text for _, text in slack.thread)
+    jobs.warned = 0
+    n = len(slack.thread)
+    assert jobs.alert("Failed to authenticate: this login reached its time limit") == "alerted"
+    assert any("Claude sign-in on her workstation has expired" in text and "claude auth login" in text
+               and "logged out of Alliant" not in text for _, text in slack.thread[n:])
 
 
 def test_paused_on_alliant_means_no_hourly_warnings(tmp_path):

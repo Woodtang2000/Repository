@@ -25,7 +25,10 @@ FILE = "alliant_jobs.json"
 ACTION = "donna_enter"
 # Her rules give her one phrase for it ("Alliant needs signing in"); a note that merely mentions a session isn't one.
 SIGNED_OUT = re.compile(r"alliant needs signing in|alliant isn't open|alliant isn't available|no available resources|needs? (?:to )?sign(?:ing)? in|sign-?in (?:page|screen|prompt)|"
-                        r"password (?:page|screen|prompt)|pick an account|signed (?:me |her )?out", re.I)
+                        r"password (?:page|screen|prompt)|pick an account|signed (?:me |her )?out|"
+                        # 12/27: her Claude sign-in expired, or a session came up without Chrome: Alliant was never reached
+                        r"can(?:'|no)?t reach alliant|no browser tools?|failed to authenticate|claude sign-?in", re.I)
+CLAUDE_OUT = re.compile(r"failed to authenticate|claude sign-?in|no browser tools?", re.I)
 STALE_MINUTES = 30  # a job "working" longer than this goes back in the queue (the workstation lost it)
 
 
@@ -382,7 +385,8 @@ class Jobs:
             self.save(data)
         from .context import ALASKA
         when = datetime.fromtimestamp(seen, ALASKA)
-        text = f"⚠️ Donna's workstation isn't responding (nothing since {when:%-I:%M %p}) – please check it."
+        text = (f"⚠️ Donna's workstation isn't responding (nothing since {when:%-I:%M %p}) – please check it. If her log "
+                f"(~/Donna/logs) says \"Failed to authenticate\", run `claude auth login` on her Mac.")
         owner = os.environ.get("OWNER_SLACK_ID", "U4KFSQCDQ").split(",")[0].strip()
         for where in (owner, self.desk.desk_id):
             try:
@@ -402,7 +406,9 @@ class Jobs:
             print(time.strftime("%H:%M"), "Alliant signed out (paused: not posted)", note[:120], flush=True)
             return
         self.warned = time.time()
-        text = "⚠️ Donna has been logged out of Alliant – please reconnect." + (
+        text = ("⚠️ Donna's Claude sign-in on her workstation has expired, so she can't reach Alliant. On her Mac, in "
+                "Terminal: `claude auth login` (approve it as Donna)." if CLAUDE_OUT.search(note) else
+                "⚠️ Donna has been logged out of Alliant – please reconnect.") + (
             f"\n_What she saw: {note.strip()[:300]}_" if note.strip() else "")  # so a false alarm is easy to spot (12/7)
         blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}] + ([button(job_id)] if job_id else [])
         self.desk.slack.chat_postMessage(channel=self.desk.desk_id, text=text, blocks=blocks)
