@@ -1160,6 +1160,13 @@ class Desk:
             self._inventory = Inventory(self)
         return self._inventory
 
+    def moa(self):
+        """Municipality of Anchorage contract: loss and damage receipts and quarterly inventory reports (moa.py)."""
+        if "_moa" not in self.__dict__:
+            from .moa import Moa
+            self._moa = Moa(self)
+        return self._moa
+
     def new_accounts(self):
         """New accounts and locations from the Sales Handoff app in #new-accounts (new_accounts.py)."""
         if "_new_accounts" not in self.__dict__:
@@ -1197,6 +1204,11 @@ class Desk:
             self.uniform().done_pass(now)
         except Exception as e:
             print(time.strftime("%H:%M"), "uniform pass:", str(e)[:200], flush=True)
+        try:  # MOA contract: 2-week follow-ups on inventory reports, quarterly inventory reminders (moa.py)
+            for line in self.moa().pass_(now):
+                print(time.strftime("%H:%M"), "moa:", line, flush=True)
+        except Exception as e:
+            print(time.strftime("%H:%M"), "moa pass:", str(e)[:200], flush=True)
         try:  # new accounts' contacts onto their Salesforce Account, once Sales has numbered it
             for line in self.new_accounts().contacts_pass(now):
                 print(time.strftime("%H:%M"), "new-account contacts:", line, flush=True)
@@ -1342,6 +1354,14 @@ class Desk:
                 self.slack.chat_postMessage(channel=channel, text=said)
             threading.Thread(target=go, daemon=True).start()
             return "move redates"
+        if re.match(r"^\s*donna,?\s+moa\s+(?:lost|damage)", ev.get("text", ""), re.I):
+            from . import moa  # MOA loss and damage receipts, by DM: Scott, Bill or office staff (Scott, 12/11)
+            if owner or user in AR_USERS or self.is_office(user):
+                cmd = moa.parse_command(ev.get("text", ""))
+                self.slack.chat_postMessage(channel=channel, text=self.moa().receipt(
+                    cmd["what"], cmd["barcodes"], cmd["mats"], who=user)[:3900] if cmd else
+                    "Say it like: Donna MOA lost 123456 234567 (or damaged; mats: mat 3x10 2 since 1/5/2027)")
+                return "moa receipt"
         if (owner or user in AR_USERS) and re.match(r"^\s*donna,?\s+(?:wish ?list|wishes|what (?:are|have) people "
                                                     r"ask(?:ed|ing))\s*\??\s*$", ev.get("text", ""), re.I):
             from . import wishlist  # what people asked her that she can't do yet
